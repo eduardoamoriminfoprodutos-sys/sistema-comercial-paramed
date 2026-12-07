@@ -314,7 +314,7 @@ body{background:var(--gelo);color:var(--txt);
   letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--azul);border-radius:5px;padding:2px 5px;vertical-align:2px}
 .dia-meta{font-size:10.5px;color:var(--mut);font-weight:600;white-space:nowrap}
 .dia-tag{font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ouro-d);
-  background:var(--ouro-cl);border-radius:6px;padding:2px 6px}
+  background:var(--ouro-cl);border-radius:6px;padding:2px 6px;text-align:right;line-height:1.25;min-width:0}
 .dia input{font:inherit;font-size:13.5px;font-weight:700;width:100%;margin-top:auto;border:1px solid var(--linha);
   border-radius:9px;padding:8px;background:var(--gelo);color:var(--txt);text-align:right;
   font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s}
@@ -444,7 +444,10 @@ body{background:var(--gelo);color:var(--txt);
 .vi-nota{font-size:12.5px!important;margin:-4px 0 12px!important}
 .vi-vh{display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px}
 .vi-vh .bt{padding:7px 12px;font-size:12.5px}
-.vi-row{display:grid;grid-template-columns:1.5fr 1.2fr 1fr 34px;gap:7px;align-items:center;margin-bottom:7px}
+.vi-row{display:grid;grid-template-columns:1.5fr 1.2fr 1fr 58px 34px;gap:7px;align-items:center;margin-bottom:7px}
+.vi-pct{font-size:13px;font-weight:800;color:var(--azul);text-align:right;white-space:nowrap}
+.vi-fer{font-size:13px;color:var(--txt2);background:#fff7e6;border:1px solid #f1e2bd;border-radius:10px;padding:9px 11px;margin:0 0 12px;line-height:1.55}
+.vi-fer b{color:var(--txt)}
 .vi-row input{margin-top:0;padding:9px 10px;font-size:13.5px}
 .vi-row button{width:34px;height:38px;border-radius:10px;border:1px solid var(--linha);background:#fff;color:var(--vermelho);font-size:18px;cursor:pointer}
 .vi-cab{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
@@ -452,7 +455,7 @@ body{background:var(--gelo);color:var(--txt);
 .vi-chk input{margin-top:3px;width:17px;height:17px;flex:none}
 .vi-chk[hidden]{display:none}
 #viErro{min-height:18px;font-size:13px;font-weight:600;color:var(--vermelho);margin:8px 0 4px}
-@media (max-width:560px){.vi-row{grid-template-columns:1fr 1fr 34px}.vi-row .vi-perfil{grid-column:1/3;grid-row:2}.vi-cab{display:none}}
+@media (max-width:560px){.vi-row{grid-template-columns:1fr 1fr 44px}.vi-row .vi-perfil{grid-column:1/3;grid-row:2}.vi-row .vi-pct{grid-column:3;grid-row:2}.vi-cab{display:none}}
 .ac-box{background:var(--branco);border-radius:var(--r);box-shadow:var(--sh-lg);padding:28px 26px;width:100%;max-width:420px;color:var(--txt)}
 .ac-box img{display:block;height:44px;width:auto;margin:0 auto 16px}
 .ac-box h2{font-size:19px;margin:0 0 6px;text-align:center}
@@ -514,7 +517,7 @@ body{background:var(--gelo);color:var(--txt);
     </div>
     <label class="vi-campo">Meta da loja (R$)<input id="viMetaLoja" inputmode="decimal" placeholder="0,00"></label>
     <p class="vi-nota" id="viSoma"></p>
-    <label class="vi-campo">Feriados (dias do mês, separados por vírgula)<input id="viFer" inputmode="numeric" placeholder="ex.: 8, 25"></label>
+    <div class="vi-fer" id="viFer" aria-live="polite"></div>
     <div class="vi-vh"><b>Vendedoras</b><button type="button" class="bt" id="viAdd">+ Vendedora</button></div>
     <div id="viVend"></div>
     <label class="vi-chk" id="viZerarL"><input type="checkbox" id="viZerar"> <span id="viZerarTxt"></span></label>
@@ -807,6 +810,26 @@ function lerNum(txt){
   return (isNaN(n)||n<0) ? 0 : n;
 }
 
+/* feriados em que a loja fecha (automático, qualquer ano): nacionais + Pará/Belém (15/08 e 08/12) + Sexta-feira Santa (pela Páscoa) */
+var FERIADOS_FIXOS={'01-01':'Ano Novo','04-21':'Tiradentes','05-01':'Dia do Trabalho','08-15':'Adesão do Pará','09-07':'Independência',
+  '10-12':'N. Sra. Aparecida','11-02':'Finados','11-15':'Proclamação da República','11-20':'Consciência Negra','12-08':'N. Sra. da Conceição','12-25':'Natal'};
+function pascoa(a){
+  var b=a%19,c=Math.floor(a/100),d=a%100,e=Math.floor(c/4),f=c%4,g=Math.floor((c+8)/25),h=Math.floor((c-g+1)/3),
+      i=(19*b+c-e-h+15)%30,k=Math.floor(d/4),l=d%4,m=(32+2*f+2*k-i-l)%7,n=Math.floor((b+11*i+22*m)/451),x=i+m-7*n+114;
+  return new Date(a,Math.floor(x/31)-1,(x%31)+1);
+}
+function feriadosDoMes(ano,mes){
+  var l=[], sx=pascoa(ano); sx.setDate(sx.getDate()-2);
+  Object.keys(FERIADOS_FIXOS).forEach(function(k){ if(Number(k.slice(0,2))===mes) l.push({dia:Number(k.slice(3)),nome:FERIADOS_FIXOS[k]}); });
+  if(sx.getMonth()+1===mes) l.push({dia:sx.getDate(),nome:'Sexta-feira Santa'});
+  return l.sort(function(a,b){ return a.dia-b.dia; }).map(function(f){
+    return {iso:ano+'-'+String(mes).padStart(2,'0')+'-'+String(f.dia).padStart(2,'0'), dia:f.dia, nome:f.nome, w:new Date(ano,mes-1,f.dia).getDay()};
+  });
+}
+function nomeFeriado(iso){
+  var f=feriadosDoMes(Number(iso.slice(0,4)),Number(iso.slice(5,7))).filter(function(x){ return x.iso===iso; })[0];
+  return f ? f.nome : 'Feriado';
+}
 /* dias úteis: seg-sex sem feriado = 1 dia; sábado = meio dia */
 function pesoDia(d){
   var dt=new Date(CFG.ano,CFG.mes-1,d), w=dt.getDay();
@@ -818,7 +841,7 @@ function pesoDia(d){
 }
 var MES_NOME=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][CFG.mes-1];
 function feriadosTxt(){
-  var l=CFG.feriados.map(function(f){ return f.slice(8,10)+'/'+f.slice(5,7); });
+  var l=CFG.feriados.map(function(f){ return f.slice(8,10)+'/'+f.slice(5,7)+' ('+nomeFeriado(f)+')'; });
   if(!l.length) return 'sem feriados no mês';
   return 'descontando '+(l.length>1 ? 'os feriados de '+l.slice(0,-1).join(', ')+' e '+l[l.length-1]
                                     : 'o feriado de '+l[0]);
@@ -998,7 +1021,7 @@ function celulaDia(v,d,s){
   var md=metaDia(v,d), cel=document.createElement('div');
   cel.className='dia'+(w===6?' sab':'')+(fer?' feriado':'')+(iso===HOJE_ISO?' hoje':'');
   cel.innerHTML='<div class="dia-top"><span class="dia-n">'+d+'<span class="dia-dw"> '+DOW[w-1].toLowerCase()+'</span></span>'+
-    (fer?'<span class="dia-tag">Feriado</span>'
+    (fer?'<span class="dia-tag" title="Feriado">'+nomeFeriado(iso)+'</span>'
         :(v.meta>0?'<span class="dia-meta">meta '+Math.round(md).toLocaleString('pt-BR')+'</span>':''))+'</div>';
   var val=(DADOS[v.id]&&DADOS[v.id][iso])||0;
   var inp=document.createElement('input');
@@ -1033,7 +1056,7 @@ function abrirCal(id){
   vendAtual=id; var v=vendPorId(id);
   calDet.hidden=false; calDet.style.setProperty('--c',v.cor);
   document.getElementById('calWho').innerHTML='<span class="pc-av">'+v.ini+'</span>'+
-    '<div><h3>'+v.full+'</h3><p>'+(v.meta>0 ? 'Meta '+brl(v.meta,0)+' · '+inteiro(v.meta/EQ_TOT)+' por dia útil · '+
+    '<div><h3>'+v.full+'</h3><p>'+(v.meta>0 ? 'Meta '+brl(v.meta,0)+' ('+fatia(v.meta,CFG.metaGlobal)+' da loja) · '+inteiro(v.meta/EQ_TOT)+' por dia útil · '+
     inteiro(v.meta/EQ_TOT/2)+' no sábado' : 'Sem meta neste mês')+'</p></div>';
   calGrid.innerHTML='';
   DOW.concat(['Semana']).forEach(function(d,i){
@@ -1433,11 +1456,12 @@ function conferirConfig(){
 }
 
 var MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-var FERIADOS_NAC=['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'];
 var virar=document.getElementById('virar'), viForm=document.getElementById('viForm'), viMes=document.getElementById('viMes'),
     viAno=document.getElementById('viAno'), viMetaLoja=document.getElementById('viMetaLoja'), viFer=document.getElementById('viFer'),
     viVend=document.getElementById('viVend'), viZerar=document.getElementById('viZerar'), viErro=document.getElementById('viErro'),
-    viSalvar=document.getElementById('viSalvar'), viMetaMexida=false, viFerMexido=false;
+    viSalvar=document.getElementById('viSalvar'), viMetaMexida=false;
+var DSEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function fatia(parte,total){ if(!(parte>0) || !(total>0)) return '—'; var p=Math.round(parte/total*1000)/10; return p.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'; }
 MESES.forEach(function(m,i){ var o=document.createElement('option'); o.value=i+1; o.textContent=m; viMes.appendChild(o); });
 function fmtMeta(n){ return n>0 ? n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) : ''; }
 function slug(t){ return t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'vendedora'; }
@@ -1446,6 +1470,7 @@ function viRow(v){
   d.innerHTML='<input class="vi-nome" maxlength="80" placeholder="Nome completo" aria-label="Nome completo">'+
     '<input class="vi-perfil" maxlength="60" placeholder="Função (ex.: Vendedora interna)" aria-label="Função">'+
     '<input class="vi-meta" inputmode="decimal" placeholder="Sem meta" aria-label="Meta do mês (R$)">'+
+    '<span class="vi-pct" title="Parte da meta da loja">—</span>'+
     '<button type="button" title="Tirar do mês" aria-label="Tirar do mês">×</button>';
   if(v){ d.querySelector('.vi-nome').value=v.full||v.nome||''; d.querySelector('.vi-perfil').value=v.perfil||''; d.querySelector('.vi-meta').value=fmtMeta(v.meta); }
   d.querySelector('button').addEventListener('click',function(){ d.remove(); viSomar(); });
@@ -1457,27 +1482,40 @@ function viSomar(){
   var t=0; viVend.querySelectorAll('.vi-meta').forEach(function(i){ t+=lerNum(i.value); });
   document.getElementById('viSoma').textContent='Soma das metas das vendedoras: '+brl(t,2)+(viMetaMexida?'':' · a meta da loja acompanha essa soma até você mudar.');
   if(!viMetaMexida) viMetaLoja.value=fmtMeta(t);
+  var loja=lerNum(viMetaLoja.value);
+  viVend.querySelectorAll('.vi-row:not(.vi-cab)').forEach(function(r){ r.querySelector('.vi-pct').textContent=fatia(lerNum(r.querySelector('.vi-meta').value),loja); });
+  if(viMetaMexida && loja>0 && Math.abs(t-loja)>0.009)
+    document.getElementById('viSoma').textContent='Soma das metas das vendedoras: '+brl(t,2)+' = '+fatia(t,loja)+' da meta da loja.';
 }
-function viFerPadrao(){
-  var m=String(viMes.value).padStart(2,'0');
-  return FERIADOS_NAC.filter(function(f){ return f.slice(0,2)===m; }).map(function(f){ return String(Number(f.slice(3))); }).join(', ');
+function viFerPintar(){
+  var ano=Number(viAno.value), mes=Number(viMes.value), el=document.getElementById('viFer');
+  if(!(ano>=2024 && ano<=2100)){ el.textContent=''; return; }
+  var fs=feriadosDoMes(ano,mes), nd=new Date(ano,mes,0).getDate(), eq=0;
+  for(var d=1;d<=nd;d++){
+    var w=new Date(ano,mes-1,d).getDay(), iso=ano+'-'+String(mes).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    if(w===0 || fs.some(function(f){ return f.iso===iso; })) continue;
+    eq+= w===6 ? 0.5 : 1;
+  }
+  el.innerHTML='<b>Feriados de '+MESES[mes-1].toLowerCase()+' (automático):</b> '+
+    (fs.length ? fs.map(function(f){ return String(f.dia).padStart(2,'0')+' ('+DSEM[f.w]+') '+f.nome; }).join(' · ') : 'nenhum')+
+    '<br><b>Dias úteis:</b> '+eq.toLocaleString('pt-BR')+' (sábado conta meio dia, domingo e feriado não contam)';
 }
 function viMesmoMes(){ return Number(viMes.value)===CFG.mes && Number(viAno.value)===CFG.ano; }
 function viAtualizar(){
   var mesmo=viMesmoMes(), nome=MESES[viMes.value-1]+'/'+viAno.value, atual=MES_NOME+'/'+CFG.ano;
   document.getElementById('viTit').textContent = mesmo ? 'Ajustar metas de '+atual : 'Virar o mês';
   document.getElementById('viSub').textContent = mesmo
-    ? 'Muda as metas, os feriados ou as vendedoras deste mês. Os lançamentos continuam.'
+    ? 'Muda as metas ou as vendedoras deste mês. Os lançamentos continuam.'
     : 'O painel sai de '+atual+' e começa '+nome+' zerado. Confira as metas e as vendedoras do mês novo.';
   document.getElementById('viZerarL').hidden = mesmo;
   document.getElementById('viZerarTxt').textContent = 'Apagar agora os lançamentos de '+atual+'. Sem marcar, eles ficam guardados e o aviso dos 45 dias pergunta depois.';
   viSalvar.dataset.passo='1'; viSalvar.textContent = mesmo ? 'Salvar metas' : 'Virar para '+nome;
-  if(!viFerMexido) viFer.value = mesmo ? CFG.feriados.map(function(f){ return String(Number(f.slice(8))); }).join(', ') : viFerPadrao();
+  viFerPintar();
 }
 function abrirVirar(){
   var prox = CFG.mes===12 ? {m:1,a:CFG.ano+1} : {m:CFG.mes+1,a:CFG.ano};
-  viMes.value=prox.m; viAno.value=prox.a; viMetaMexida=false; viFerMexido=false; viZerar.checked=false; viErro.textContent='';
-  viVend.innerHTML='<div class="vi-row vi-cab"><span>Nome completo</span><span>Função</span><span>Meta (R$)</span><span></span></div>';
+  viMes.value=prox.m; viAno.value=prox.a; viMetaMexida=false; viZerar.checked=false; viErro.textContent='';
+  viVend.innerHTML='<div class="vi-row vi-cab"><span>Nome completo</span><span>Função</span><span>Meta (R$)</span><span style="text-align:right">% loja</span><span></span></div>';
   CFG.vend.forEach(function(v){ viVend.appendChild(viRow(v)); });
   document.getElementById('viExcel').textContent='Baixar Excel de '+MES_NOME.toLowerCase();
   viAtualizar(); viSomar();
@@ -1492,19 +1530,13 @@ document.getElementById('viAdd').addEventListener('click',function(){ var r=viRo
 viMes.addEventListener('change',viAtualizar); viAno.addEventListener('input',viAtualizar);
 viMetaLoja.addEventListener('input',function(){ viMetaMexida=true; viSomar(); });
 viMetaLoja.addEventListener('blur',function(){ this.value=fmtMeta(lerNum(this.value)); });
-viFer.addEventListener('input',function(){ viFerMexido=true; });
 viZerar.addEventListener('change',function(){ viSalvar.dataset.passo='1'; viAtualizar(); });
 
 function viMontar(){
   var ano=Number(viAno.value), mes=Number(viMes.value);
   if(!(ano>=2024 && ano<=2100)) return 'Confira o ano.';
   var meta=lerNum(viMetaLoja.value); if(!(meta>0)) return 'Informe a meta da loja.';
-  var nd=new Date(ano,mes,0).getDate(), fer=[], erroFer='';
-  viFer.value.split(/[,;\s]+/).filter(Boolean).forEach(function(t){
-    var d=Number(t); if(!(d>=1 && d<=nd) || Math.floor(d)!==d){ erroFer='Feriado inválido: '+t; return; }
-    var iso=ano+'-'+String(mes).padStart(2,'0')+'-'+String(d).padStart(2,'0'); if(fer.indexOf(iso)<0) fer.push(iso);
-  });
-  if(erroFer) return erroFer;
+  var fer=feriadosDoMes(ano,mes).map(function(f){ return f.iso; });
   var vend=[], usados={}, erro='';
   viVend.querySelectorAll('.vi-row:not(.vi-cab)').forEach(function(r){
     if(erro) return;
@@ -1541,7 +1573,7 @@ viForm.addEventListener('submit',function(e){
   }).catch(function(err){
     viSalvar.disabled=false; viSalvar.dataset.passo='1'; viAtualizar();
     viErro.textContent = err.status===409 ? 'Outra pessoa mudou as metas agora há pouco. Feche, recarregue a página e confira.'
-                       : err.status===400 ? 'O servidor recusou os dados. Confira nomes, metas e feriados.'
+                       : err.status===400 ? 'O servidor recusou os dados. Confira nomes e metas.'
                        : 'Sem conexão com o servidor. Tente de novo.';
   });
 });
